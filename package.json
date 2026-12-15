@@ -5,7 +5,8 @@
   "description": "Single-file daily microbiota and macros tracker with precompiled inline Tailwind CSS",
   "scripts": {
     "build:css": "node scripts/build-tailwind.js",
-    "test": "node scripts/check-tailwind.js"
+    "build:csp": "node scripts/update-csp.js",
+    "test": "node scripts/check-tailwind.js && node scripts/check-csp.js"
   },
   "devDependencies": {
     "tailwindcss": "3.4.17"

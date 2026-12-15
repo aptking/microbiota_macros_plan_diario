@@ -5,6 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const { CSP_META_RE, injectCspMeta } = require('./update-csp');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const HTML_PATH = path.join(ROOT_DIR, 'microbiota_macros_plan_diario.html');
@@ -18,7 +19,8 @@ const CDN_SCRIPT_RE = /^[ \t]*<script\s+src=["']https?:\/\/cdn\.tailwindcss\.com
 function stripCompiledStyle(html) {
   return html
     .replace(COMPILED_STYLE_RE, '')
-    .replace(CDN_SCRIPT_RE, '');
+    .replace(CDN_SCRIPT_RE, '')
+    .replace(CSP_META_RE, '');
 }
 
 function getTailwindBinary() {
@@ -101,7 +103,7 @@ function build() {
     );
   }
 
-  const updatedHtml = injectCompiledCss(html, css);
+  const updatedHtml = injectCspMeta(injectCompiledCss(html, css));
   fs.writeFileSync(HTML_PATH, updatedHtml, 'utf8');
   console.log(
     `Compiled and inlined Tailwind CSS (${cssBytes} bytes) into ${path.basename(HTML_PATH)}.`
