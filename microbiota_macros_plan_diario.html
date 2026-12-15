@@ -704,6 +704,7 @@
       } catch (e) {
         console.error('Error cargando estado:', e);
       }
+      rebuildFoodIndex();
     }
 
     function saveState() {
@@ -714,12 +715,45 @@
       }
     }
 
+    let foodByIdMap = new Map();
+    let allFoodsCache = null;
+    let indexedCustomFoodsRef = null;
+    let indexedCustomFoodsLen = -1;
+
+    function rebuildFoodIndex() {
+      const isCustomArray = Array.isArray(state.customFoods);
+      const customFoods = isCustomArray ? state.customFoods : [];
+      allFoodsCache = [...BASE_FOODS, ...customFoods];
+      foodByIdMap = new Map();
+      for (let i = 0; i < allFoodsCache.length; i++) {
+        const food = allFoodsCache[i];
+        if (food && !foodByIdMap.has(food.id)) {
+          foodByIdMap.set(food.id, food);
+        }
+      }
+      indexedCustomFoodsRef = state.customFoods;
+      indexedCustomFoodsLen = isCustomArray ? customFoods.length : -1;
+    }
+
+    function ensureFoodIndex() {
+      const customFoodsLen = Array.isArray(state.customFoods) ? state.customFoods.length : -1;
+      if (
+        !allFoodsCache ||
+        indexedCustomFoodsRef !== state.customFoods ||
+        indexedCustomFoodsLen !== customFoodsLen
+      ) {
+        rebuildFoodIndex();
+      }
+    }
+
     function getAllFoods() {
-      return [...BASE_FOODS, ...state.customFoods];
+      ensureFoodIndex();
+      return allFoodsCache;
     }
 
     function getFoodById(id) {
-      return getAllFoods().find(f => f.id === id);
+      ensureFoodIndex();
+      return foodByIdMap.get(id);
     }
 
     function getAllSupplements() {
@@ -1559,6 +1593,7 @@
         tags: []
       };
       state.customFoods.push(newFood);
+      rebuildFoodIndex();
       saveState();
       closeModal('customFoodModal');
       document.getElementById('cfName').value = '';
