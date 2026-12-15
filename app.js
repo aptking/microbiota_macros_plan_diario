@@ -825,14 +825,15 @@
     addFood(foodId, qty);
   }
 
+  // silent = true omite tanto la persistencia (saveState) como el renderizado y toast
   function addFood(foodId, qty, mealOverride = null, silent = false) {
     const food = getFoodById(foodId);
     if (!food) return null;
     const meal = mealOverride || state.activeMeal;
     const uid = 'item-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
     state.log.push({ uid, foodId, meal, qty });
-    saveState();
     if (!silent) {
+      saveState();
       renderAll();
       showToast(`Añadido: ${food.name} (${qty} ${food.unit})`);
     }
@@ -902,6 +903,7 @@
       { id: 'nuez-brasil',  qty: 10  }
     ];
     items.forEach(it => addFood(it.id, it.qty, 'desayuno', true));
+    saveState();
     renderAll();
     showToast('🥑 Desayuno habitual cargado (con 4 huevos y 2 nueces de Brasil)', () => {
       state.log = prevLog;
@@ -951,6 +953,7 @@
     ];
 
     plan.forEach(p => addFood(p.id, p.qty, p.meal, true));
+    saveState();
     renderAll();
     showToast(`🛡️ Plan Anti-Neurodermitis (${isRest ? 'Descanso' : 'Entreno'}) cargado`, () => {
       state.log = prevLog;

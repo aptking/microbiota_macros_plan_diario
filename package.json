@@ -1,0 +1,13 @@
+{
+  "name": "microbiota-macros-plan-diario",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Daily microbiota and macros tracker with precompiled external Tailwind CSS and strict CSP",
+  "scripts": {
+    "build:css": "node scripts/build-tailwind.js",
+    "test": "node scripts/check-tailwind.js"
+  },
+  "devDependencies": {
+    "tailwindcss": "3.4.17"
+  }
+}
