@@ -13,11 +13,48 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
+    html {
+      scroll-padding-top: calc(var(--header-height, 280px) + 16px);
+    }
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       padding-top: env(safe-area-inset-top);
       padding-bottom: calc(env(safe-area-inset-bottom) + 5rem);
       -webkit-tap-highlight-color: transparent;
+    }
+    a,
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    [tabindex] {
+      scroll-margin-top: calc(var(--header-height, 280px) + 16px);
+    }
+    a:focus-visible,
+    button:focus-visible,
+    input:not(.qty-pill-input):focus-visible,
+    select:focus-visible,
+    textarea:focus-visible,
+    summary:focus-visible,
+    [tabindex]:not([tabindex="-1"]):focus-visible {
+      outline: 2px solid #0f172a;
+      outline-offset: 2px;
+      box-shadow: 0 0 0 2px #ffffff;
+    }
+    .skip-link:focus-visible {
+      outline: 2px solid #0f172a;
+      outline-offset: 2px;
+      box-shadow: 0 0 0 2px #ffffff, 0 8px 16px -4px rgba(15, 23, 42, 0.25);
+    }
+    #main-content:focus {
+      outline: none;
+    }
+    @media (forced-colors: active) {
+      .qty-pill:focus-within {
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
+      }
     }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -30,6 +67,11 @@
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen antialiased">
+
+  <a href="#main-content"
+    class="skip-link sr-only focus:not-sr-only focus:fixed focus:top-2.5 focus:left-3 focus:z-50 focus:inline-flex focus:items-center focus:px-3.5 focus:py-1.5 focus:rounded-full focus:bg-emerald-900 focus:text-white focus:text-xs focus:font-semibold focus:tracking-tight">
+    Ir al contenido principal
+  </a>
 
   <!-- CABECERA Y BARRA STICKY DE MACROS -->
   <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
@@ -71,7 +113,7 @@
   </header>
 
   <!-- CONTENIDO PRINCIPAL -->
-  <main class="max-w-5xl mx-auto px-3 sm:px-5 pt-4 space-y-4">
+  <main id="main-content" tabindex="-1" class="max-w-5xl mx-auto px-3 sm:px-5 pt-4 space-y-4">
 
     <!-- 1. PILARES DE MICROBIOTA Y GUT LINING -->
     <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
@@ -1075,10 +1117,10 @@
             <div class="space-y-1.5 pt-1 border-t border-slate-100">
               ${quickHtml ? `<div class="flex flex-wrap gap-1">${quickHtml}</div>` : ''}
               <div class="flex items-center gap-1.5">
-                <div class="flex items-center flex-1 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1">
+                <div class="qty-pill flex items-center flex-1 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 focus-within:ring-2 focus-within:ring-emerald-600 focus-within:border-emerald-600">
                   <input id="qty-${f.id}" type="number" min="1" step="${f.unit === 'ud' ? 1 : 5}" value="${f.defaultQty}"
                     oninput="updateCatalogPreview('${f.id}')"
-                    class="w-full bg-transparent text-xs font-bold text-slate-800 focus:outline-none" />
+                    class="qty-pill-input w-full bg-transparent text-xs font-bold text-slate-800 focus:outline-none" />
                   <span class="text-[11px] text-slate-400 font-semibold ml-1">${f.unit}</span>
                 </div>
                 <button onclick="addFoodFromInput('${f.id}')"
@@ -1140,10 +1182,10 @@
                   class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition">
                   −
                 </button>
-                <div class="flex items-center bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 w-20">
+                <div class="qty-pill flex items-center bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 w-20 focus-within:ring-2 focus-within:ring-emerald-600 focus-within:border-emerald-600">
                   <input type="number" min="1" value="${item.qty}"
                     onchange="setLogQty('${item.uid}', this.value)"
-                    class="w-full bg-transparent text-xs font-bold text-center text-slate-800 focus:outline-none" />
+                    class="qty-pill-input w-full bg-transparent text-xs font-bold text-center text-slate-800 focus:outline-none" />
                   <span class="text-[10px] text-slate-400 ml-0.5">${food.unit}</span>
                 </div>
                 <button onclick="adjustLogQty('${item.uid}', ${step})"
@@ -1641,9 +1683,27 @@
     // =========================================================================
     // 9. INICIALIZACIÓN
     // =========================================================================
+    function setupHeaderHeightObserver() {
+      const header = document.querySelector('header');
+      if (!header) return;
+      const updateHeaderHeight = () => {
+        const height = Math.ceil(header.getBoundingClientRect().height);
+        if (height > 0) {
+          document.documentElement.style.setProperty('--header-height', `${height}px`);
+        }
+      };
+      updateHeaderHeight();
+      if (typeof ResizeObserver !== 'undefined') {
+        const observer = new ResizeObserver(() => updateHeaderHeight());
+        observer.observe(header);
+      }
+      window.addEventListener('resize', updateHeaderHeight);
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
       loadState();
       renderAll();
+      setupHeaderHeightObserver();
     });
   </script>
 </body>
