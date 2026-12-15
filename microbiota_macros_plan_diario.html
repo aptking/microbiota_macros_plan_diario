@@ -685,6 +685,10 @@
 
     let toastTimer = null;
     let lastUndoAction = null;
+    const dirtyPanels = {
+      vitamins: true,
+      minerals: true
+    };
 
     function loadState() {
       try {
@@ -798,18 +802,35 @@
     // =========================================================================
     // 5. RENDERIZADO DE LA INTERFAZ
     // =========================================================================
+    function renderSections(sections = {}) {
+      const totals = (sections.macros || sections.pillars) ? getTotals() : null;
+      if (sections.mode) renderModeButtons();
+      if (sections.macros) renderMacroCards(totals);
+      if (sections.pillars) renderPillars(totals);
+      if (sections.water) renderWater();
+      if (sections.supplements) renderSupplements();
+      if (sections.micros) renderMicronutrients();
+      if (sections.mealTabs) renderMealTabs();
+      if (sections.categoryTabs) renderCategoryTabs();
+      if (sections.catalog) renderCatalog();
+      if (sections.log) renderDailyLog();
+      if (sections.collapsed) applyCollapsedStates();
+    }
+
     function renderAll() {
-      renderModeButtons();
-      renderMacroCards();
-      renderPillars();
-      renderWater();
-      renderSupplements();
-      renderMicronutrients();
-      renderMealTabs();
-      renderCategoryTabs();
-      renderCatalog();
-      renderDailyLog();
-      applyCollapsedStates();
+      renderSections({
+        mode: true,
+        macros: true,
+        pillars: true,
+        water: true,
+        supplements: true,
+        micros: true,
+        mealTabs: true,
+        categoryTabs: true,
+        catalog: true,
+        log: true,
+        collapsed: true
+      });
     }
 
     function renderModeButtons() {
@@ -826,9 +847,8 @@
       `;
     }
 
-    function renderMacroCards() {
+    function renderMacroCards(totals = getTotals()) {
       const goals = getCurrentGoals();
-      const totals = getTotals();
       const items = [
         { label: 'Calorías', val: totals.kcal, goal: goals.kcal, unit: 'kcal', bar: 'bg-slate-800',  text: 'text-slate-900' },
         { label: 'Proteína', val: totals.p,    goal: goals.p,    unit: 'g',    bar: 'bg-emerald-500',text: 'text-emerald-700' },
@@ -857,8 +877,7 @@
       }).join('');
     }
 
-    function renderPillars() {
-      const totals = getTotals();
+    function renderPillars(totals = getTotals()) {
       let count = 0;
       const html = PILLARS.map(p => {
         const active = totals.tags.has(p.id);
@@ -957,14 +976,7 @@
       `;
     }
 
-    function renderMicronutrients() {
-      const totals = getMicroTotals();
-
-      // Vitaminas
-      const allVits = [...VITAMINS_META.lipo, ...VITAMINS_META.hidro];
-      const vitOk = allVits.filter(v => (totals[v.id] || 0) >= 70).length;
-      document.getElementById('vitaminsBadge').textContent = `${vitOk}/${allVits.length} óptimas`;
-
+    function renderVitaminsContent(totals) {
       document.getElementById('vitaminsContent').innerHTML = `
         <div>
           <h3 class="text-xs font-bold uppercase tracking-wider text-amber-700 mb-2">Liposolubles (A, D, E, K — ligadas a grasas)</h3>
@@ -979,12 +991,10 @@
           </div>
         </div>
       `;
+      dirtyPanels.vitamins = false;
+    }
 
-      // Minerales
-      const allMins = [...MINERALS_META.macro, ...MINERALS_META.oligo];
-      const minOk = allMins.filter(m => (totals[m.id] || 0) >= 70).length;
-      document.getElementById('mineralsBadge').textContent = `${minOk}/${allMins.length} óptimos`;
-
+    function renderMineralsContent(totals) {
       document.getElementById('mineralsContent').innerHTML = `
         <div>
           <h3 class="text-xs font-bold uppercase tracking-wider text-teal-700 mb-2">Macrominerales (Calcio, Fósforo, Magnesio, Sodio, Potasio, Cloro)</h3>
@@ -999,6 +1009,33 @@
           </div>
         </div>
       `;
+      dirtyPanels.minerals = false;
+    }
+
+    function renderMicronutrients() {
+      const totals = getMicroTotals();
+
+      // Vitaminas
+      const allVits = [...VITAMINS_META.lipo, ...VITAMINS_META.hidro];
+      const vitOk = allVits.filter(v => (totals[v.id] || 0) >= 70).length;
+      document.getElementById('vitaminsBadge').textContent = `${vitOk}/${allVits.length} óptimas`;
+
+      if (state.collapsed.vitamins) {
+        dirtyPanels.vitamins = true;
+      } else {
+        renderVitaminsContent(totals);
+      }
+
+      // Minerales
+      const allMins = [...MINERALS_META.macro, ...MINERALS_META.oligo];
+      const minOk = allMins.filter(m => (totals[m.id] || 0) >= 70).length;
+      document.getElementById('mineralsBadge').textContent = `${minOk}/${allMins.length} óptimos`;
+
+      if (state.collapsed.minerals) {
+        dirtyPanels.minerals = true;
+      } else {
+        renderMineralsContent(totals);
+      }
     }
 
     function renderMealTabs() {
@@ -1195,12 +1232,17 @@
       state.collapsed[key] = !state.collapsed[key];
       saveState();
       applyCollapsedStates();
+      if (!state.collapsed[key] && dirtyPanels[key]) {
+        const totals = getMicroTotals();
+        if (key === 'vitamins') renderVitaminsContent(totals);
+        else if (key === 'minerals') renderMineralsContent(totals);
+      }
     }
 
     function setMode(mode) {
       state.mode = mode;
       saveState();
-      renderAll();
+      renderSections({ mode: true, macros: true, pillars: true, water: true });
       showToast(mode === 'training' ? '🏋️ Modo Día de Entreno activado' : '🧘 Modo Día de Descanso activado');
     }
 
@@ -1232,7 +1274,7 @@
       state.log.push({ uid, foodId, meal, qty });
       saveState();
       if (!silent) {
-        renderAll();
+        renderSections({ macros: true, pillars: true, micros: true, log: true });
         showToast(`Añadido: ${food.name} (${qty} ${food.unit})`);
       }
       return uid;
@@ -1243,7 +1285,7 @@
       if (!item) return;
       item.qty = Math.max(1, Math.round((item.qty + delta) * 10) / 10);
       saveState();
-      renderAll();
+      renderSections({ macros: true, pillars: true, micros: true, log: true });
     }
 
     function setLogQty(uid, val) {
@@ -1255,13 +1297,13 @@
       }
       item.qty = num;
       saveState();
-      renderAll();
+      renderSections({ macros: true, pillars: true, micros: true, log: true });
     }
 
     function removeLogItem(uid) {
       state.log = state.log.filter(i => i.uid !== uid);
       saveState();
-      renderAll();
+      renderSections({ macros: true, pillars: true, micros: true, log: true });
     }
 
     function changeWater(delta) {
@@ -1281,9 +1323,7 @@
       if (idx >= 0) state.supplementsTaken.splice(idx, 1);
       else state.supplementsTaken.push(supId);
       saveState();
-      renderSupplements();
-      renderPillars();
-      renderMicronutrients();
+      renderSections({ supplements: true, pillars: true, micros: true });
     }
 
     // =========================================================================
@@ -1301,11 +1341,11 @@
         { id: 'nuez-brasil',  qty: 10  }
       ];
       items.forEach(it => addFood(it.id, it.qty, 'desayuno', true));
-      renderAll();
+      renderSections({ macros: true, pillars: true, micros: true, log: true });
       showToast('🥑 Desayuno habitual cargado (con 4 huevos y 2 nueces de Brasil)', () => {
         state.log = prevLog;
         saveState();
-        renderAll();
+        renderSections({ macros: true, pillars: true, micros: true, log: true });
       });
     }
 
@@ -1350,11 +1390,11 @@
       ];
 
       plan.forEach(p => addFood(p.id, p.qty, p.meal, true));
-      renderAll();
+      renderSections({ macros: true, pillars: true, micros: true, log: true });
       showToast(`🛡️ Plan Anti-Neurodermitis (${isRest ? 'Descanso' : 'Entreno'}) cargado`, () => {
         state.log = prevLog;
         saveState();
-        renderAll();
+        renderSections({ macros: true, pillars: true, micros: true, log: true });
       });
     }
 
@@ -1475,7 +1515,7 @@
 
       optimizerState = { active: true, variationIdx: idx, addedUids: added };
       saveState();
-      renderAll();
+      renderSections({ macros: true, pillars: true, micros: true, log: true });
 
       const banner = document.getElementById('optimizerBanner');
       document.getElementById('optimizerBannerTitle').textContent = `✨ ${v.title}`;
@@ -1494,7 +1534,7 @@
       optimizerState = { active: false, variationIdx: 0, addedUids: [] };
       document.getElementById('optimizerBanner').classList.add('hidden');
       saveState();
-      renderAll();
+      renderSections({ macros: true, pillars: true, micros: true, log: true });
       showToast('↩️ Recomendación deshecha');
     }
 
@@ -1526,7 +1566,7 @@
       state.goals[state.mode] = { p, c, f, water };
       saveState();
       closeModal('goalsModal');
-      renderAll();
+      renderSections({ macros: true, pillars: true, water: true });
       showToast('✅ Objetivos actualizados');
     }
 
@@ -1534,7 +1574,7 @@
       state.goals[state.mode] = { ...DEFAULT_GOALS[state.mode] };
       saveState();
       closeModal('goalsModal');
-      renderAll();
+      renderSections({ macros: true, pillars: true, water: true });
       showToast('🔄 Objetivos recomendados restaurados');
     }
 
@@ -1589,7 +1629,7 @@
       closeModal('customSupModal');
       document.getElementById('csName').value = '';
       document.getElementById('csDose').value = '';
-      renderAll();
+      renderSections({ supplements: true, pillars: true, micros: true });
       showToast(`💊 "${name}" añadido y marcado`);
     }
 
@@ -1605,7 +1645,7 @@
       document.getElementById('optimizerBanner').classList.add('hidden');
       saveState();
       closeModal('resetModal');
-      renderAll();
+      renderSections({ macros: true, pillars: true, water: true, supplements: true, micros: true, log: true });
       showToast('🗑️ Registro del día reiniciado');
     }
 
